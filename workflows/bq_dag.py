@@ -2,7 +2,7 @@ import airflow
 from airflow import DAG
 from datetime import timedelta
 from airflow.utils.dates import days_ago
-from airflow.providers.google.cloud.operators.bigquery import BigQueryInsertJobOperator
+from airflow.providers.google.cloud.operators.bigquery import BigQueryInsertJobOperator, BigQueryCheckOperator
 
 # Define constants
 PROJECT_ID = "avd-databricks-demo"
@@ -52,6 +52,25 @@ with DAG(
                 "priority": "BATCH",
             }
         },
+    )
+
+    tables_count_check = BigQueryCheckOperator(
+        task_id="tables_count_check",
+        location=LOCATION,
+        sql="SELECT count(*) from bronze_dataset.members"
+    )
+
+
+    tables_count_check = BigQueryCheckOperator(
+        task_id="tables_count_check",
+        location=LOCATION,
+        sql = "SELECT count(*) from bronze_dataset.providers"
+    )
+
+    tables_count_check = BigQueryCheckOperator(
+        task_id="tables_count_check",
+        location=LOCATION,
+        sql = "SELECT count(*) from bronze_dataset.encounters"
     )
 
     # Task to create silver table

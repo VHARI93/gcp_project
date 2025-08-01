@@ -13,6 +13,7 @@ spark = SparkSession.builder.appName("HospitalAMySQLToLanding").getOrCreate()
 
 # Google Cloud Storage (GCS) Configuration
 GCS_BUCKET = "healthcare-bucket-22032025"
+GCS_ARCHIVE_BUCKET = "pi-cca-archive-bucket"
 HOSPITAL_NAME = "hospital-a"
 LANDING_PATH = f"gs://{GCS_BUCKET}/landing/{HOSPITAL_NAME}/"
 ARCHIVE_PATH = f"gs://{GCS_BUCKET}/landing/{HOSPITAL_NAME}/archive/"
@@ -78,8 +79,8 @@ def save_logs_to_bigquery():
 
 # Function to Move Existing Files to Archive
 def move_existing_files_to_archive(table):
-    blobs = list(storage_client.bucket(GCS_BUCKET).list_blobs(prefix=f"landing/{HOSPITAL_NAME}/{table}/"))
-    existing_files = [blob.name for blob in blobs if blob.name.endswith(".json")]
+    blobs = list(storage_client.bucket(GCS_BUCKET).list_blobs(prefix=f"landing/{table}/"))
+    existing_files = [blob.name for blob in blobs if blob.name.endswith(".parquet")]
 
     if not existing_files:
         log_event("INFO", f"No existing files for table {table}")
@@ -93,8 +94,8 @@ def move_existing_files_to_archive(table):
         year, month, day = date_part[-4:], date_part[2:4], date_part[:2]
 
         # Move to Archive
-        archive_path = f"landing/{HOSPITAL_NAME}/archive/{table}/{year}/{month}/{day}/{file.split('/')[-1]}"
-        destination_blob = storage_client.bucket(GCS_BUCKET).blob(archive_path)
+        archive_path = f"{table}/{year}/{month}/{day}/{file.split('/')[-1]}"
+        destination_blob = storage_client.bucket(GCS_ARCHIVE_BUCKET).blob(archive_path)
 
         # Copy file to archive and delete original
         storage_client.bucket(GCS_BUCKET).copy_blob(source_blob, storage_client.bucket(GCS_BUCKET), destination_blob.name)
@@ -138,18 +139,22 @@ def extract_and_save_to_landing(table, load_type, watermark_col):
 
         log_event("SUCCESS", f"✅ Successfully extracted data from {table}", table=table)
 
+        max_timestamp = df.select(max("timestamp")).collect()[0][0]
+
         today = datetime.datetime.today().strftime('%d%m%Y')
-        JSON_FILE_PATH = f"landing/{HOSPITAL_NAME}/{table}/{table}_{today}.json"
+        PARQUET_FILE_PATH = f"landing/{table}/{table}_{today}.parquet"
 
         bucket = storage_client.bucket(GCS_BUCKET)
-        blob = bucket.blob(JSON_FILE_PATH)
-        blob.upload_from_string(df.toPandas().to_json(orient="records", lines=True), content_type="application/json")
+        blob = bucket.blob(PARQUET_FILE_PATH)
+        df.write.format("parquet").save(blob)
+
+        ## blob.upload_from_string(df.toPandas().to_json(orient="records", lines=True), content_type="application/json")
 
         log_event("SUCCESS", f"✅ JSON file successfully written to gs://{GCS_BUCKET}/{JSON_FILE_PATH}", table=table)
         
         # Insert Audit Entry
         audit_df = spark.createDataFrame([
-            ("hospital_a_db", table, load_type, df.count(), datetime.datetime.now(), "SUCCESS")], 
+            ("hospital_a_db", table, load_type, df.count(), max_timestamp, "SUCCESS")],
             ["data_source", "tablename", "load_type", "record_count", "load_timestamp", "status"])
 
         (audit_df.write.format("bigquery")
@@ -178,6 +183,20 @@ for row in config_df.collect():
         db, src, table, load_type, watermark, _, targetpath = row
         move_existing_files_to_archive(table)
         extract_and_save_to_landing(table, load_type, watermark)
+        # After extracting the data from members table -
+        # 1. drop unnecessary cols email2contacttype, email3contacttype, email2_contct_desc, email3contct_desc, race_cd_desc, src_race_cd_desc
+        #
+        # 2. cache member df,
+        # 3. tranform members data - group member details (using collect_set) by mcid and state
+        # 4. tranform conditions data - search and get only acuity columns. we have columns like asthma_acuity, depression_acuity, diabetes acuity. hypertension acuity
+        # use stack function to get condition name and acuity score. get only acuity score.isNotNull rows
+        # then groupby mcid
+        # sdf.groupBy('mcid').agg(collect_list(struct('condition_name', col('acuity_score'), (use when - acuity score > 3, risk is high, < 2 , low, else medium)
+        # 5. join member df and conditions df
+        # for patient bond (shows engagement characteristic) column, whereever there is no data, fill 'Willful Endurer'
+        # calculate program eligibility based on msr score and risk score such as for depression - ERMBH, diabetes/asthma/hypertension - ERMPH
+        # maternity -CMOB
+
         
 save_logs_to_gcs()
 save_logs_to_bigquery()

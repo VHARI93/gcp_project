@@ -1,0 +1,62 @@
+{
+        "data_asset_type": null,
+        "expectation_suite_name": "claims_suite",
+        "expectations": [
+            {
+                "expectation_type": "expect_column_distinct_values_to_be_in_set",
+                "kwargs": {
+                    "column": "BSNS_DVSN",
+                    "value_set": [
+                        "Medicare",
+                        "Medicaid",
+                        "Bluecross"
+                    ]
+                },
+                "meta": {}
+            },
+            {
+                "expectation_type": "expect_column_values_to_not_be_null",
+                "kwargs": {
+                    "column": "claim_id"
+                },
+                "meta": {}
+            },
+            {
+                "expectation_type": "expect_column_values_to_be_between",
+                "kwargs": {
+                    "column": "claim_id",
+                    "min_value": 1,
+                    "max_value": 100
+
+                },
+                "meta": {}
+            },
+            {
+                "expectation_type": "expect_column_to_exist",
+                "kwargs": {
+                    "column": "claim_id"
+                },
+                "meta": {}
+            },
+            {
+                "expectation_type": "expect_column_values_to_be_of_type",
+                "kwargs": {
+                    "column": "claim_id",
+                    "type_": "object"
+                },
+                "meta": {}
+            },
+            {
+                "expectation_type": "expect_column_values_to_be_unique",
+                "kwargs": {
+                    "column": "claim_id"
+                },
+                "meta": {}
+            }
+
+        ],
+        "ge_cloud_id": null,
+        "meta": {
+            "great_expectations_version": "0.15.34"
+        }
+    }

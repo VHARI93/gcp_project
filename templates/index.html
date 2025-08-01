@@ -1,0 +1,38 @@
+<!-- templates/index.html -->
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Demo App</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            text-align: center;
+            margin-top: 50px;
+        }
+        .form-container {
+            display: inline-block;
+            text-align: left;
+            margin-top: 30px;
+        }
+        label, input, button {
+            display: block;
+            margin-bottom: 15px;
+        }
+    </style>
+</head>
+<body>
+    <h1>Demo App</h1>
+    <div class="form-container">
+        <form action="/generate" method="post" enctype="multipart/form-data">
+            <label for="prompt">Enter your prompt:</label>
+            <input type="text" id="prompt" name="prompt" required>
+
+            <label for="image">Upload image file:</label>
+            <input type="file" id="image" name="image">
+
+            <button type="submit">Generate</button>
+        </form>
+    </div>
+</body>
+</html>
